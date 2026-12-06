@@ -1,0 +1,16 @@
+version: 3
+id: wto.aircraft
+name: Aircraft dive range safety
+description: Keep WTO range increases within direct-fire aircraft dive limits.
+scope: prod
+dependsOn:
+  - wto.ammunition
+  - wto.ammunition_missiles
+  - wto.compatibility.ammunition
+  - wto.units.vision
+generators:
+  - id: aircraft
+    root: mod
+    project: generator
+    binary: wto
+    entry: aircraft

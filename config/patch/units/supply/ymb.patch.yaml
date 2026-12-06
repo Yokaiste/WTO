@@ -1,0 +1,29 @@
+version: 3
+id: wto.units.supply
+name: Unit supply capacity
+description: 'Increase unit supply capacity while leaving YSM sandbox super-supply units untouched.'
+scope: prod
+dependsOn:
+  - wto.units.movement
+targets:
+  - file: 'GameData/Generated/Gameplay/TacticalUnits.ndf'
+    operations:
+      - op: bulk
+        match:
+          conditions:
+            - on: name
+              is: notContains
+              value:
+                - 'YS_Supply'
+                - 'YS_Doomsday'
+                - '_YS_'
+                - '_YC_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 100}'
+        edits:
+          - field: SupplyCapacity
+            multiply: ${3 * multipliers.supply * tuning.supplyCapacityMultiplier}
+            trailingComment: '${modTag} - supply capacity multiplied by ${3 * multipliers.supply * tuning.supplyCapacityMultiplier}x'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 30}'

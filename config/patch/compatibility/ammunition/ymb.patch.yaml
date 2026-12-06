@@ -1,0 +1,15 @@
+version: 3
+id: wto.compatibility.ammunition
+name: Custom ammunition rebalance
+description: 'Apply WTO weapon rules to renamed and inline ammunition from other mods.'
+scope: prod
+dependsOn:
+  - wto.ammunition
+  - wto.ammunition_missiles
+  - wto.missiles
+generators:
+  - id: ammunition
+    root: mod
+    project: generator
+    binary: wto
+    entry: compatibility

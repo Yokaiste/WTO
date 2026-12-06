@@ -1,0 +1,39 @@
+version: 3
+id: wto.compatibility.weapons
+name: Vehicle smoke with active protection
+description: Scale vehicle smoke and active-protection salvo counts when APS mods are present.
+scope: prod
+dependsOn: [wto.weapons]
+# Intentional no-op on vanilla: active-protection launchers belong to external mods.
+targets:
+  - file: GameData/Generated/Gameplay/Gfx/WeaponDescriptor.ndf
+    operations:
+      - op: bulk
+        allowNoChange: "compatibility: active-protection launchers are absent in vanilla."
+        match:
+          conditions:
+            - on: text
+              is: contains
+              value: Ammo_SMOKE_Vehicle_Grenadex8
+            - on: text
+              is: contains
+              value: Ammo_APS
+            - on: name
+              is: notContains
+              value:
+                - WeaponDescriptor_YS_
+                - WeaponDescriptor_YC_
+                - WeaponDescriptor_YN_
+                - WeaponDescriptor_YZ_
+        expect:
+          minBlocks: 0
+        leadingComment: '${modTag} - vehicle smoke set to ${round(3 * multipliers.ammunition * tuning.vehicleSmokeSalvosMultiplier)}, trophy system to ${round(multipliers.ammunition * tuning.trophySystemSalvosMultiplier)}'
+        edits:
+          - list: Salves
+            setEntry:
+              index: -2
+              value: ${round(3 * multipliers.ammunition * tuning.vehicleSmokeSalvosMultiplier)}
+          - list: Salves
+            setEntry:
+              index: -1
+              value: ${round(multipliers.ammunition * tuning.trophySystemSalvosMultiplier)}

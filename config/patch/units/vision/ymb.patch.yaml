@@ -1,0 +1,99 @@
+version: 3
+id: wto.units.vision
+name: Unit vision and SEAD optics
+description: 'Extend air, ground, and SEAD/EW anti-radar detection ranges.'
+scope: prod
+dependsOn:
+  - wto.units.supply
+targets:
+  - file: 'GameData/Generated/Gameplay/TacticalUnits.ndf'
+    operations:
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: hasEntry
+              value:
+                - '"Avion"'
+                - '"Helo"'
+            # Leave YSM special, cheat, nuclear, and zombie units at their authored vision.
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 100}'
+        edits:
+          - mapEntry: EVisionRange/Standard
+            multiply: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+            trailingComment: '${modTag} - air vision multiplied by ${2 * multipliers.vision * tuning.airVisionMultiplier}x'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 100}'
+          - mapEntry: EVisionRange/HighAltitude
+            multiply: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+          - mapEntry: EVisionRange/LowAltitude
+            multiply: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+          - mapEntry: EOpticalStrength/Standard
+            multiply: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+          - mapEntry: EOpticalStrength/HighAltitude
+            multiply: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+          - mapEntry: EOpticalStrength/LowAltitude
+            multiply: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value:
+                - '"Avion"'
+                - '"Helo"'
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 1000}'
+        edits:
+          - mapEntry: EVisionRange/Standard
+            multiply: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+            trailingComment: '${modTag} - ground vision multiplied by ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}x'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 500}'
+          - mapEntry: EVisionRange/HighAltitude
+            multiply: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+          - mapEntry: EVisionRange/LowAltitude
+            multiply: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+          - mapEntry: EOpticalStrength/Standard
+            multiply: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+          - mapEntry: EOpticalStrength/HighAltitude
+            multiply: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+          - mapEntry: EOpticalStrength/LowAltitude
+            multiply: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+
+      - op: bulk
+        match:
+          conditions:
+            - on: text
+              is: contains
+              value: 'EOpticalStrength/AntiRadar'
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 20}'
+        edits:
+          - mapEntry: EOpticalStrength/AntiRadar
+            set: 1000000
+            trailingComment: '${modTag} - SEAD/EW anti-radar detection set to 1000000 GRU'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 20}'

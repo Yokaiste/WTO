@@ -1,0 +1,11 @@
+version: 3
+id: wto.missiles
+name: Missile flight rebalance
+description: 'Speed up anti-tank and air-to-ground missile flight.'
+scope: prod
+generators:
+  - id: missiles
+    root: mod
+    project: generator
+    binary: wto
+    entry: missiles

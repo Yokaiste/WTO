@@ -1,0 +1,34 @@
+version: 3
+id: wto.weapons
+name: Vehicle smoke rebalance
+description: 'Limit vehicle smoke salvos without changing active-protection launchers.'
+scope: prod
+targets:
+  - file: 'GameData/Generated/Gameplay/Gfx/WeaponDescriptor.ndf'
+    operations:
+      - op: bulk
+        match:
+          conditions:
+            - on: text
+              is: contains
+              value: Ammo_SMOKE_Vehicle_Grenadex8
+            # Leave active-protection magazines to wto.compatibility.weapons.
+            - on: text
+              is: notContains
+              value: Ammo_APS
+            - on: name
+              is: notContains
+              value:
+                - WeaponDescriptor_YS_
+                - WeaponDescriptor_YC_
+                - WeaponDescriptor_YN_
+                - WeaponDescriptor_YZ_
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 100}'
+        leadingComment: '${modTag} - vehicle smoke set to ${round(3 * multipliers.ammunition * tuning.vehicleSmokeSalvosMultiplier)}'
+        edits:
+          - list: Salves
+            setEntry:
+              index: -1
+              value: ${round(3 * multipliers.ammunition * tuning.vehicleSmokeSalvosMultiplier)}
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 100}'

@@ -1,0 +1,177 @@
+version: 3
+id: wto.units.movement
+name: Unit movement and stun
+description: 'Rework vehicle orientation, fuel endurance, road speed, ground speed, and vehicle stun.'
+scope: prod
+dependsOn:
+  - wto.damage_levels
+targets:
+  - file: 'GameData/Generated/Gameplay/TacticalUnits.ndf'
+    operations:
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value:
+                - '"Air"'
+                - '"Infanterie"'
+                - '"Helo"'
+                - '"Artillerie"'
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 300}'
+        leadingComment: '${modTag} - auto-orientation disabled'
+        edits:
+          - list: ModulesDescriptors
+            removeEntry: '~/FacingInfosModuleDescriptor'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 300}'
+
+      - op: bulk
+        match:
+          conditions:
+            - on: type
+              is: startsWith
+              value: TEntityDescriptor
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 1000}'
+        edits:
+          - field: FuelMoveDuration
+            multiply: ${10 * tuning.fuelEnduranceMultiplier}
+            trailingComment: '${modTag} - fuel endurance multiplied by ${10 * tuning.fuelEnduranceMultiplier}x'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 500}'
+          - field: SpeedBonusFactorOnRoad
+            multiply: ${1.2 * tuning.roadSpeedMultiplier}
+            trailingComment: '${modTag} - road speed bonus multiplied by ${1.2 * tuning.roadSpeedMultiplier}x'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 500}'
+
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value:
+                - '"Air"'
+                - '"Infanterie"'
+                - '"Helo"'
+                - '"Crew"'
+                - '"Unite_transportable"'
+            - on: field
+              field: StunDamageLevelsPack
+              is: equals
+              value: ~/DamageLevelsPackDescriptor_Unit_packStun
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 200}'
+        edits:
+          - field: StunDamageLevelsPack
+            set: ~/DamageLevelsPackDescriptor_Unit_packStun_Vehicule
+            trailingComment: '${modTag} - no slowdown when stunned'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 200}'
+
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value:
+                - '"Air"'
+                - '"Infanterie"'
+                - '"Helo"'
+                - '"Crew"'
+                - '"Unite_transportable"'
+            - on: field
+              field: StunDamageLevelsPack
+              is: equals
+              value: ~/DamageLevelsPackDescriptor_Unit_packStun_Artillerie
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 40}'
+        edits:
+          - field: StunDamageLevelsPack
+            set: ~/DamageLevelsPackDescriptor_Unit_packStun_Artillerie_Vehicule
+            trailingComment: '${modTag} - artillery stun threshold kept without slowdown'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 40}'
+
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value:
+                - '"Air"'
+                - '"Infanterie"'
+                - '"Helo"'
+                - '"Crew"'
+                - '"Unite_transportable"'
+            - on: field
+              field: StunDamageLevelsPack
+              is: equals
+              value: ~/DamageLevelsPackDescriptor_Unit_packStun_aa
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 30}'
+        edits:
+          - field: StunDamageLevelsPack
+            set: ~/DamageLevelsPackDescriptor_Unit_packStun_aa_Vehicule
+            trailingComment: '${modTag} - AA stun threshold kept without slowdown'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 30}'
+
+      - op: bulk
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value:
+                - '"Air"'
+                - '"Helo"'
+            - on: name
+              is: notContains
+              value:
+                - '_YC_'
+                - '_YS_'
+                - '_YN_'
+                - '_YZ_'
+        expect:
+          minBlocks: '${compatibility.allowMissingVanillaTargets ? 0 : 1000}'
+        edits:
+          - field: MaxSpeedInKmph
+            multiply: ${0.7 * multipliers.speed * tuning.groundSpeedMultiplier}
+            trailingComment: '${modTag} - ground speed multiplied by ${0.7 * multipliers.speed * tuning.groundSpeedMultiplier}x'
+            minChanges: '${compatibility.allowMissingVanillaTargets ? 0 : 500}'
