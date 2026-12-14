@@ -1,0 +1,20 @@
+version: 3
+id: wto.ysm_branding
+name: WTO branding for YSM
+description: Label the YSM main menu as WTO when playing the combined build.
+scope: prod
+variables:
+  branding:
+    YSM: ${config.mod.name}
+    YSMTIT: ${config.mod.name}
+    YSMMT: YSM sandbox battles with WTO tactical balance
+localisation:
+  - file: GameData/Localisation/${modRootName}/INTERFACE_OUTGAME.csv
+    optional: true
+    updateExistingOnly: true
+    requireTogether:
+      - [YSMTIT, YSMMT]
+    rows:
+      YSM: ${branding.YSM}
+      YSMTIT: ${branding.YSMTIT}
+      YSMMT: ${branding.YSMMT}

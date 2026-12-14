@@ -1,0 +1,60 @@
+version: 3
+release:
+  version: "2.9.0"
+  url: https://github.com/Yokaiste/WTO/releases/latest/download/WTO-config.zip
+  include: [LICENSE, NOTICE, GUIDE.md]
+dependencies:
+  - url: https://github.com/Yokaiste/YSM/releases/latest/download/YSM-config.zip
+    required: false
+    reason: Add YSM's sandbox features alongside WTO.
+requires: ">=3.0.0, <4"
+id: "wto"
+name: "WARNO Tactical Overhaul"
+description: "Rework engagement ranges, movement, vision, and weapon timing across WARNO."
+enabled: true
+priority: 20
+allowWriteToModifiedFiles: true
+variables:
+  modTag: "WTO"
+  compatibility:
+    allowMissingVanillaTargets: false
+    allowAlreadySatisfied: false
+  protectedYsmMarkers: [_YC_, _YS_, _YN_, _YZ_, YS_Supply, YS_Doomsday]
+
+  # Category multipliers (all default to 1.0) scale WTO's balance changes across matching features.
+  multipliers:
+    range: 1.0          # Weapon, missile, and EW/MP support radii
+    speed: 1.0          # Ground speed, projectile velocity, and ATGM/AGM flight speed
+    vision: 1.0         # Air and ground optics / vision ranges
+    supply: 1.0         # Logistics unit supply capacity
+    timing: 1.0         # AA lock/reload cycles and fixed-ROF weapons
+    dispersion: 1.0     # Howitzer spread and BMP-2 max-range dispersion
+    suppression: 1.0    # Artillery, mortar, and MLRS suppression damage and splash
+    ammunition: 1.0     # Smoke/APS salvos, GAU-8 burst size, and BMP-2 salvo size
+
+  # Feature-level tuning knobs (all default to 1.0) compose with the category multipliers above.
+  tuning:
+    vehicleSmokeSalvosMultiplier: 1.0   # Vehicle smoke launchers (WTO base: 3 salvos)
+    trophySystemSalvosMultiplier: 1.0   # Active-protection systems (Drozd & modded APS, WTO base: 1x)
+    missileFlightMultiplier: 1.0        # ATGM/AGM max speed and acceleration (WTO base: 1.5x)
+    ammunitionRangeMultiplier: 1.0      # Direct-fire gun and rocket ranges (WTO base: 2x)
+    missileRangeMultiplier: 1.0         # Guided missile ranges (WTO base: 2x)
+    projectileSpeedMultiplier: 1.0      # Direct-fire projectile velocity (WTO base: 1.5x)
+    howitzerSpreadMultiplier: 1.0       # Howitzer dispersion at min/max range (WTO base: 2x)
+    suppressionMultiplier: 1.0          # Artillery/mortar/MLRS suppression (WTO base: 1.2x)
+    aaLockTimeMultiplier: 1.0           # AA gun and SAM aiming time (WTO base: 3x)
+    aaCycleTimeMultiplier: 1.0          # AA gun and SAM shot/salvo intervals (WTO base: 2x)
+    gau8BurstMultiplier: 1.0            # A-10 GAU-8 burst length and supply cost (WTO base: 5x)
+    fuelEnduranceMultiplier: 1.0        # Vehicle fuel move duration (WTO base: 10x)
+    roadSpeedMultiplier: 1.0            # On-road speed bonus factor (WTO base: 1.2x)
+    groundSpeedMultiplier: 1.0          # Off-road ground max speed (WTO base: 0.7x)
+    supplyCapacityMultiplier: 1.0       # Supply unit capacity (WTO base: 3x)
+    airVisionMultiplier: 1.0            # Airplane and helicopter optics/vision (WTO base: 2x)
+    groundVisionMultiplier: 1.0         # Ground unit optics/vision (WTO base: 1.2x)
+    effectRadiusMultiplier: 1.0         # Jammer and EW capacity radii (WTO base: 2x)
+    militaryPoliceRadiusMultiplier: 1.0 # Military police aura radius (WTO base: 3x)
+    bmp2:
+      salvoMultiplier: 1.0              # BMP-2 30mm salvo length and supply cost (WTO base: 8 shots)
+      accuracyMultiplier: 1.0           # BMP-2 30mm idle/moving hit chance (WTO base: 0.66x)
+      # Shot and UI display counts stay aligned across ammunition profiles and compatibility.
+      salvoSize: ${round(8 * multipliers.ammunition * tuning.bmp2.salvoMultiplier)}

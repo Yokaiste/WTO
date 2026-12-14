@@ -1,0 +1,318 @@
+version: 3
+id: wto.units
+name: Unit pacing, stun, supply, and vision
+description: Rework unit movement, fuel endurance, vehicle stun, supply capacity, vision, and support radii.
+scope: prod
+variables:
+  scales:
+    ewRadius: ${2 * multipliers.range * tuning.effectRadiusMultiplier}
+    mpRadius: ${3 * multipliers.range * tuning.militaryPoliceRadiusMultiplier}
+    fuel: ${10 * tuning.fuelEnduranceMultiplier}
+    roadSpeed: ${1.2 * tuning.roadSpeedMultiplier}
+    groundSpeed: ${0.7 * multipliers.speed * tuning.groundSpeedMultiplier}
+    supply: ${3 * multipliers.supply * tuning.supplyCapacityMultiplier}
+    airVision: ${2 * multipliers.vision * tuning.airVisionMultiplier}
+    groundVision: ${1.2 * multipliers.vision * tuning.groundVisionMultiplier}
+
+targets:
+  - file: GameData/Generated/Gameplay/Gfx/DamageLevels.ndf
+    operations:
+      - op: add
+        position:
+          mode: after
+          anchor: DamageLevelsPackDescriptor_Unit_packStun
+        leadingComment: "${modTag} - vehicle stun without infantry slowdown"
+        value:
+          $raw: |
+            export DamageLevelsPackDescriptor_Unit_packStun_Vehicule is TDamageLevelsPackDescriptor
+            (
+                DescriptorId = GUID:{0de554be-57e2-48b5-93cc-ac56805031b6}
+                DamageLevelsDescriptors = [
+                    TDamageLevelDescriptor
+                    (
+                        DescriptorId = GUID:{b8210fe7-c048-4ffe-a28c-e6f9f87a1305}
+                        Value = 0
+                        EffectsPacks = [
+                        ]
+                    ),
+                    TDamageLevelDescriptor
+                    (
+                        DescriptorId = GUID:{c8c7c803-518d-4404-90b8-24dd42c30831}
+                        Value = 0.99
+                        EffectsPacks = [
+                            $/GFX/EffectCapacity/UnitEffect_Unit_Stunned,
+                        ]
+                    ),
+                ]
+            )
+            export DamageLevelsPackDescriptor_Unit_packStun_Artillerie_Vehicule is TDamageLevelsPackDescriptor
+            (
+                DescriptorId = GUID:{6f4c9a12-8b3d-4e71-9a52-3c8e1d7f04b9}
+                DamageLevelsDescriptors = [
+                    TDamageLevelDescriptor
+                    (
+                        DescriptorId = GUID:{9a2e41b7-5d63-4c8f-8e14-2b7a9c0e65d1}
+                        Value = 0
+                        EffectsPacks = [
+                        ]
+                    ),
+                    TDamageLevelDescriptor
+                    (
+                        DescriptorId = GUID:{3d8b74e2-1a95-4f6c-b203-7e4f8a1c92e6}
+                        Value = 0.33
+                        EffectsPacks = [
+                            $/GFX/EffectCapacity/UnitEffect_Unit_Stunned,
+                        ]
+                    ),
+                ]
+            )
+            export DamageLevelsPackDescriptor_Unit_packStun_aa_Vehicule is TDamageLevelsPackDescriptor
+            (
+                DescriptorId = GUID:{c17a5e89-4f2b-4d30-a618-5e9c2b4d83f7}
+                DamageLevelsDescriptors = [
+                    TDamageLevelDescriptor
+                    (
+                        DescriptorId = GUID:{5b9d20a4-7e1c-4a68-93f5-8d2e6c1b47a0}
+                        Value = 0
+                        EffectsPacks = [
+                        ]
+                    ),
+                    TDamageLevelDescriptor
+                    (
+                        DescriptorId = GUID:{e41f83c6-2b79-4e05-8c42-1a6d9f3e78b3}
+                        Value = 0.58
+                        EffectsPacks = [
+                            $/GFX/EffectCapacity/UnitEffect_Unit_Stunned,
+                        ]
+                    ),
+                ]
+            )
+
+  - file: GameData/Generated/Gameplay/Gfx/CapaciteList.ndf
+    operations:
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: name
+              is: startsWith
+              value: [Capacite_jammer, Capacite_electronic_warfare]
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+        edits:
+          - field: RangeGRU
+            multiply: ${scales.ewRadius}
+            trailingComment: "${modTag} - effect radius multiplied by ${scales.ewRadius}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: name
+              is: startsWith
+              value: Capacite_MilitaryPolice
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+        edits:
+          - field: RangeGRU
+            multiply: ${scales.mpRadius}
+            trailingComment: "${modTag} - military police radius multiplied by ${scales.mpRadius}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+
+  - file: GameData/Generated/Gameplay/TacticalUnits.ndf
+    operations:
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value: ['"Air"', '"Infanterie"', '"Helo"', '"Artillerie"']
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 300}"
+        leadingComment: "${modTag} - auto-orientation disabled"
+        edits:
+          - list: ModulesDescriptors
+            removeEntry: "~/FacingInfosModuleDescriptor"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 300}"
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: type
+              is: startsWith
+              value: TEntityDescriptor
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1000}"
+        edits:
+          - field: FuelMoveDuration
+            multiply: ${scales.fuel}
+            trailingComment: "${modTag} - fuel endurance multiplied by ${scales.fuel}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 500}"
+          - field: SpeedBonusFactorOnRoad
+            multiply: ${scales.roadSpeed}
+            trailingComment: "${modTag} - road speed bonus multiplied by ${scales.roadSpeed}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 500}"
+
+      - forEach:
+          - from: ~/DamageLevelsPackDescriptor_Unit_packStun
+            to: ~/DamageLevelsPackDescriptor_Unit_packStun_Vehicule
+            min: 200
+            comment: "no slowdown when stunned"
+          - from: ~/DamageLevelsPackDescriptor_Unit_packStun_Artillerie
+            to: ~/DamageLevelsPackDescriptor_Unit_packStun_Artillerie_Vehicule
+            min: 40
+            comment: "artillery stun threshold kept without slowdown"
+          - from: ~/DamageLevelsPackDescriptor_Unit_packStun_aa
+            to: ~/DamageLevelsPackDescriptor_Unit_packStun_aa_Vehicule
+            min: 30
+            comment: "AA stun threshold kept without slowdown"
+        as: stun
+        do:
+          - op: bulk
+            allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+            match:
+              conditions:
+                - on: field
+                  field: TagSet
+                  is: lacksEntry
+                  value: ['"Air"', '"Infanterie"', '"Helo"', '"Crew"', '"Unite_transportable"']
+                - on: field
+                  field: StunDamageLevelsPack
+                  is: equals
+                  value: ${stun.from}
+                - on: name
+                  is: notContains
+                  value: ${protectedYsmMarkers}
+            expect:
+              minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : stun.min}"
+            edits:
+              - field: StunDamageLevelsPack
+                set: ${stun.to}
+                trailingComment: "${modTag} - ${stun.comment}"
+                minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : stun.min}"
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value: ['"Air"', '"Helo"']
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1000}"
+        edits:
+          - field: MaxSpeedInKmph
+            multiply: ${scales.groundSpeed}
+            trailingComment: "${modTag} - ground speed multiplied by ${scales.groundSpeed}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 500}"
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+        edits:
+          - field: SupplyCapacity
+            multiply: ${scales.supply}
+            trailingComment: "${modTag} - supply capacity multiplied by ${scales.supply}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 30}"
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: hasEntry
+              value: ['"Avion"', '"Helo"']
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+        edits:
+          - mapEntry: EVisionRange/Standard
+            multiply: ${scales.airVision}
+            trailingComment: "${modTag} - air vision multiplied by ${scales.airVision}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+          - mapEntry: EVisionRange/HighAltitude
+            multiply: ${scales.airVision}
+          - mapEntry: EVisionRange/LowAltitude
+            multiply: ${scales.airVision}
+          - mapEntry: EOpticalStrength/Standard
+            multiply: ${scales.airVision}
+          - mapEntry: EOpticalStrength/HighAltitude
+            multiply: ${scales.airVision}
+          - mapEntry: EOpticalStrength/LowAltitude
+            multiply: ${scales.airVision}
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: field
+              field: TagSet
+              is: lacksEntry
+              value: ['"Avion"', '"Helo"']
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1000}"
+        edits:
+          - mapEntry: EVisionRange/Standard
+            multiply: ${scales.groundVision}
+            trailingComment: "${modTag} - ground vision multiplied by ${scales.groundVision}x"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 500}"
+          - mapEntry: EVisionRange/HighAltitude
+            multiply: ${scales.groundVision}
+          - mapEntry: EVisionRange/LowAltitude
+            multiply: ${scales.groundVision}
+          - mapEntry: EOpticalStrength/Standard
+            multiply: ${scales.groundVision}
+          - mapEntry: EOpticalStrength/HighAltitude
+            multiply: ${scales.groundVision}
+          - mapEntry: EOpticalStrength/LowAltitude
+            multiply: ${scales.groundVision}
+
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: text
+              is: contains
+              value: EOpticalStrength/AntiRadar
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 20}"
+        edits:
+          - mapEntry: EOpticalStrength/AntiRadar
+            set: 1000000
+            trailingComment: "${modTag} - SEAD/EW anti-radar detection set to 1000000 GRU"
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 20}"
