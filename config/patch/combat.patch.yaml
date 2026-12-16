@@ -1,0 +1,553 @@
+configVersion: 4
+
+id: wto.combat
+name: Combat weapons, missiles, and aircraft safety
+description: Rework weapon and missile ranges, ballistics, firing cycles, smoke and APS salvos, and aircraft dive limits.
+
+scope: prod
+
+targets:
+  # The native TOS-1 rule excludes the WiF variant handled by postprocess via rules.custom.
+  - file: GameData/Generated/Gameplay/Gfx/Ammunition.ndf
+    operations:
+      - forEach: ${rules.ammunition}
+        as: r
+        do:
+          - ${r.op}
+
+  - file: GameData/Generated/Gameplay/Gfx/AmmunitionMissiles.ndf
+    operations:
+      - forEach: ${rules.missiles}
+        as: r
+        do:
+          - ${r.op}
+
+  - file: GameData/Generated/Gameplay/Gfx/MissileDescriptors.ndf
+    operations:
+      - forEach: ${rules.flight}
+        as: r
+        do:
+          - ${r.op}
+
+  # Standard non-APS vehicle smoke salvos. Vehicles with Drozd or external APS launchers
+  # are handled by postprocess using each launcher's exact AmmoBoxIndex.
+  - file: GameData/Generated/Gameplay/Gfx/WeaponDescriptor.ndf
+    operations:
+      - op: bulk
+        allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+        match:
+          conditions:
+            - on: text
+              is: contains
+              value: Ammo_SMOKE_Vehicle_Grenadex8
+            - on: text
+              is: notContains
+              value: [Ammo_APS, Ammo_AutoDefense_AntiATGM]
+            - on: name
+              is: notContains
+              value: ${protectedYsmMarkers}
+        expect:
+          minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+        leadingComment: "${modTag} - vehicle smoke set to ${scales.smokeSalvos}"
+        edits:
+          - list: Salves
+            setEntry:
+              index: -1
+              value: ${scales.smokeSalvos}
+            minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+
+generators:
+  - id: postprocess
+    root: mod
+    project: generator
+    binary: wto
+    entry: postprocess
+
+variables:
+  scales:
+    ammoRange: ${2 * multipliers.range * tuning.ammunitionRangeMultiplier}
+    projectileSpeed: ${1.5 * multipliers.speed * tuning.projectileSpeedMultiplier}
+    howitzerSpread: ${2 * multipliers.dispersion * tuning.howitzerSpreadMultiplier}
+    suppression: ${1.2 * multipliers.suppression * tuning.suppressionMultiplier}
+    aaLock: ${3 * multipliers.timing * tuning.aaLockTimeMultiplier}
+    aaCycle: ${2 * multipliers.timing * tuning.aaCycleTimeMultiplier}
+    gau8Burst: ${5 * multipliers.ammunition * tuning.gau8BurstMultiplier}
+    missileRange: ${2 * multipliers.range * tuning.missileRangeMultiplier}
+    missileFlight: ${1.5 * multipliers.speed * tuning.missileFlightMultiplier}
+    smokeSalvos: ${round(3 * multipliers.ammunition * tuning.vehicleSmokeSalvosMultiplier)}
+    trophyMultiplier: ${multipliers.ammunition * tuning.trophySystemSalvosMultiplier}
+    grenadeShotInterval: ${decimal(0.3 * multipliers.timing)}
+    throwingInterval: ${decimal(2 * multipliers.timing)}
+    throwingRange: ${round(800 * multipliers.range)}
+    flamethrowerRange: ${round(475 * multipliers.range)}
+    to55Range: ${round(1025 * multipliers.range)}
+    tos1Range: ${round(7000 * multipliers.range)}
+    tos1WifRange: ${round(12000 * multipliers.range)}
+    bmp2HeInterval: ${decimal(0.1 * multipliers.timing)}
+    bmp2ApInterval: ${decimal(0.2 * multipliers.timing)}
+    bmp2SupplyCost: ${decimal(8 * multipliers.ammunition * tuning.bmp2.salvoMultiplier)}
+    bmp2Dispersion: ${round(148 * multipliers.dispersion)}
+    bmp2Accuracy: ${0.66 * tuning.bmp2.accuracyMultiplier}
+
+  # Single source of truth shared by declarative bulk operations and the Rust postprocess generator.
+  rules:
+    ammunition:
+      - name: range
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            mode: any
+            conditions:
+              - on: name
+                is: startsWith
+                value:
+                  - Ammo_Canon
+                  - Ammo_AutoCanon
+                  - Ammo_AutocanonAir
+                  - Ammo_Gatling
+                  - Ammo_RocketAir
+                  - Ammo_RocketInf
+                  - Ammo_DCA
+                  - Ammo_PM
+                  - Ammo_FM
+                  - Ammo_Sniper
+                  - Ammo_SAW
+                  - Ammo_MMG
+                  - Ammo_HMG
+                  - Ammo_hmg
+                  - Ammo_Lance
+              - on: name
+                is: endsWith
+                value: Direct
+              - on: name
+                is: contains
+                value: _Direct_
+            exclude:
+              - on: name
+                is: contains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 200}"
+          edits:
+            - field: MaximumRangeGRU
+              multiply: ${scales.ammoRange}
+              trailingComment: "${modTag} - range multiplied by ${scales.ammoRange}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 200}"
+            - field: MaximumRangeHelicopterGRU
+              multiply: ${scales.ammoRange}
+            - field: MaximumRangeAirplaneGRU
+              multiply: ${scales.ammoRange}
+
+      - name: projectileSpeed
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value:
+                  - Ammo_Canon
+                  - Ammo_AutoCanon
+                  - Ammo_RocketInf
+                  - Ammo_DCA
+                  - Ammo_HMG
+                  - Ammo_hmg
+                  - Ammo_MMG
+                  - Ammo_SAW
+                  - Ammo_FM
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+          edits:
+            - field: ProjectileSpeedGRU
+              multiply: ${scales.projectileSpeed}
+              trailingComment: "${modTag} - projectile speed multiplied by ${scales.projectileSpeed}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+
+      - name: spread
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_Howz_Canon
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 40}"
+          edits:
+            - field: DispersionAtMinRangeGRU
+              multiply: ${scales.howitzerSpread}
+              trailingComment: "${modTag} - howitzer spread multiplied by ${scales.howitzerSpread}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 40}"
+            - field: DispersionAtMaxRangeGRU
+              multiply: ${scales.howitzerSpread}
+
+      - name: suppression
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: [Ammo_Howz_Canon, Ammo_Mortier, Ammo_RocketArt, Ammo_MLRS_]
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 60}"
+          edits:
+            - field: SuppressDamages
+              multiply: ${scales.suppression}
+              trailingComment: "${modTag} - suppression multiplied by ${scales.suppression}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 60}"
+            - field: RadiusSplashSuppressDamagesGRU
+              multiply: ${scales.suppression}
+
+      - name: aaCycle
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: [Ammo_DCA, Ammo_Gatling_]
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 60}"
+          edits:
+            - field: AimingTime
+              multiply: ${scales.aaLock}
+              trailingComment: "${modTag} - AA lock time multiplied by ${scales.aaLock}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 20}"
+            - field: TimeBetweenTwoSalvos
+              multiply: ${scales.aaCycle}
+            - field: TimeBetweenTwoShots
+              multiply: ${scales.aaCycle}
+
+      - name: gau8Burst
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: [Ammo_GatlingAir_GAU8_30mm, Ammo_GatlingAir_AP_GAU8_30mm]
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: ShotsCountPerSalvo
+              multiply: ${scales.gau8Burst}
+              trailingComment: "${modTag} - GAU-8 burst multiplied by ${scales.gau8Burst}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+            - field: ShotsBeforeMaxNoise
+              multiply: ${scales.gau8Burst}
+            - field: SupplyCost
+              multiply: ${scales.gau8Burst}
+
+      - name: grenadeLauncher
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_Lance_grenade
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: TimeBetweenTwoShots
+              set: { $raw: "${scales.grenadeShotInterval}" }
+              trailingComment: "${modTag} - grenade launcher shot interval set to ${scales.grenadeShotInterval}s"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+            - field: TimeBetweenTwoFx
+              set: { $raw: "${scales.grenadeShotInterval}" }
+
+      - name: throwing
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: [Ammo_Grenade_SMOKE, Ammo_Grenade_Satchel_Charge]
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 2}"
+          edits:
+            - field: MaximumRangeGRU
+              set: ${scales.throwingRange}
+              trailingComment: "${modTag} - throwing range set to ${scales.throwingRange} GRU"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+            - field: TimeBetweenTwoShots
+              set: { $raw: "${scales.throwingInterval}" }
+            - field: TimeBetweenTwoFx
+              set: { $raw: "${scales.throwingInterval}" }
+            - field: TimeBetweenTwoSalvos
+              set: { $raw: "${scales.throwingInterval}" }
+
+      - name: flamethrower
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_flamethrower
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: MaximumRangeGRU
+              set: ${scales.flamethrowerRange}
+              trailingComment: "${modTag} - flamethrower range set to ${scales.flamethrowerRange} GRU"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+
+      - name: to55
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          allowNoChange: "compatibility: tuned multipliers may already match the TO-55 fixed range."
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_Canon_FLAMME_ATO54
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: MaximumRangeGRU
+              set: ${scales.to55Range}
+              trailingComment: "${modTag} - TO-55 range set to ${scales.to55Range} GRU"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+
+      - name: tos1
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_RocketArt_thermobaric_220mm
+              - on: name
+                is: notContains
+                value: _x24
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: MaximumRangeGRU
+              set: ${scales.tos1Range}
+              trailingComment: "${modTag} - TOS-1 range set to ${scales.tos1Range} GRU"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+
+      - name: bmp2He
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_AutoCanon_HE_30mm_24A2_BMP
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: TimeBetweenTwoShots
+              set: { $raw: "${scales.bmp2HeInterval}" }
+              trailingComment: "${modTag} - BMP-2 HE autocannon retuned"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+            - field: TimeBetweenTwoFx
+              set: { $raw: "${scales.bmp2HeInterval}" }
+            - field: ShotsCountPerSalvo
+              set: ${tuning.bmp2.salvoSize}
+            - field: AffichageMunitionParSalve
+              set: ${tuning.bmp2.salvoSize}
+            - field: SupplyCost
+              set: { $raw: "${scales.bmp2SupplyCost}" }
+            - field: ShotsBeforeMaxNoise
+              set: ${tuning.bmp2.salvoSize}
+            - field: DispersionAtMaxRangeGRU
+              set: ${scales.bmp2Dispersion}
+            - mapEntry: EBaseHitValueModifier/Idling
+              multiply: ${scales.bmp2Accuracy}
+            - mapEntry: EBaseHitValueModifier/Moving
+              multiply: ${scales.bmp2Accuracy}
+
+      - name: bmp2Ap
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          allowNoChange: "compatibility: the base mod may already use WTO's BMP-2 AP timing or other fixed values."
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_AutoCanon_AP_30mm_24A2_BMP
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+          edits:
+            - field: TimeBetweenTwoShots
+              set: { $raw: "${scales.bmp2ApInterval}" }
+              trailingComment: "${modTag} - BMP-2 AP autocannon retuned"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 1}"
+            - field: TimeBetweenTwoFx
+              set: { $raw: "${scales.bmp2ApInterval}" }
+            - field: ShotsCountPerSalvo
+              set: ${tuning.bmp2.salvoSize}
+            - field: AffichageMunitionParSalve
+              set: ${tuning.bmp2.salvoSize}
+            - field: SupplyCost
+              set: { $raw: "${scales.bmp2SupplyCost}" }
+            - field: ShotsBeforeMaxNoise
+              set: ${tuning.bmp2.salvoSize}
+            - field: DispersionAtMaxRangeGRU
+              set: ${scales.bmp2Dispersion}
+            - mapEntry: EBaseHitValueModifier/Idling
+              multiply: ${scales.bmp2Accuracy}
+            - mapEntry: EBaseHitValueModifier/Moving
+              multiply: ${scales.bmp2Accuracy}
+
+    missiles:
+      - name: range
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: type
+                is: startsWith
+                value: TAmmunitionDescriptor
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 100}"
+          edits:
+            - field: MaximumRangeGRU
+              multiply: ${scales.missileRange}
+              trailingComment: "${modTag} - missile range multiplied by ${scales.missileRange}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 30}"
+            - field: MaximumRangeAirplaneGRU
+              multiply: ${scales.missileRange}
+            - field: MaximumRangeHelicopterGRU
+              multiply: ${scales.missileRange}
+
+      - name: aaCycle
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: [Ammo_SAM, Ammo_MANPAD, Ammo_Mistral, Ammo_Javelin, Ammo_RBS70, Ammo_Starstreak]
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 20}"
+          edits:
+            - field: AimingTime
+              multiply: ${scales.aaLock}
+              trailingComment: "${modTag} - AA missile lock time multiplied by ${scales.aaLock}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 10}"
+            - field: TimeBetweenTwoShots
+              multiply: ${scales.aaCycle}
+            - field: TimeBetweenTwoSalvos
+              multiply: ${scales.aaCycle}
+
+    flight:
+      - name: flight
+        op:
+          op: bulk
+          strictNoChange: true
+          allowAlreadySatisfied: ${compatibility.allowAlreadySatisfied}
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: [Descriptor_Missile_ATGM, Descriptor_Missile_AGM, Descriptor_Missile_M47_DRAGON, Descriptor_Missile_GGM_Nimrod]
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: "${compatibility.allowMissingVanillaTargets ? 0 : 20}"
+          edits:
+            - field: MaxSpeedGRU
+              multiply: ${scales.missileFlight}
+              trailingComment: "${modTag} - missile speed multiplied by ${scales.missileFlight}x"
+              minChanges: "${compatibility.allowMissingVanillaTargets ? 0 : 5}"
+            - field: MaxAccelerationGRU
+              multiply: ${scales.missileFlight}
+
+    custom:
+      - name: tos1Wif
+        op:
+          op: bulk
+          match:
+            conditions:
+              - on: name
+                is: startsWith
+                value: Ammo_RocketArt_thermobaric_220mm_x24
+              - on: name
+                is: notContains
+                value: ${protectedYsmMarkers}
+          expect:
+            minBlocks: 0
+          edits:
+            - field: MaximumRangeGRU
+              set: ${scales.tos1WifRange}
+              trailingComment: "${modTag} - TOS-1 (WiF) range set to ${scales.tos1WifRange} GRU"
